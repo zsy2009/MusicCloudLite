@@ -1,0 +1,5 @@
+// MusicCloudLite 顶层构建脚本。
+// 只保留 Android 应用插件；版本固定，避免引入额外的构建期依赖。
+plugins {
+    id 'com.android.application' version '8.11.1' apply false
+}

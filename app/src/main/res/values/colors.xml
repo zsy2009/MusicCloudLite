@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 延续 MusicCloud 的绿色主视觉，同时压低装饰性颜色的数量。 -->
+    <color name="surface">#F7FAF5</color>
+    <color name="surface_low">#F0F5EF</color>
+    <color name="surface_high">#E0EAE1</color>
+    <color name="on_surface">#191F1A</color>
+    <color name="on_variant">#5A665D</color>
+    <color name="primary">#2B6547</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="primary_container">#C0ECCF</color>
+    <color name="on_primary_container">#103C28</color>
+    <color name="secondary_container">#DBEADC</color>
+    <color name="on_secondary_container">#24372B</color>
+    <color name="outline">#AAB7AD</color>
+    <color name="outline_soft">#DDE6DE</color>
+    <color name="error">#A8322B</color>
+    <color name="error_container">#FFDAD5</color>
+    <color name="on_error_container">#5B1712</color>
+    <color name="scrim">#99000000</color>
+    <color name="ripple">#242B6547</color>
+    <color name="launcher_background">#C0ECCF</color>
+</resources>

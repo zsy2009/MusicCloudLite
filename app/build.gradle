@@ -1,0 +1,127 @@
+import java.net.URI
+
+plugins {
+    id 'com.android.application'
+}
+
+// 默认连接 MusicCloud 生产网关；调试时可用 -PmusiccloudLiteApiBaseUrl=http://10.0.2.2:18080/ 指向本地测试服务。
+def apiBaseUrl = providers.gradleProperty('musiccloudLiteApiBaseUrl')
+        .getOrElse('https://music.yuzusoft.cn/')
+        .trim()
+if (!apiBaseUrl.endsWith('/')) {
+    apiBaseUrl = apiBaseUrl + '/'
+}
+def apiUri = new URI(apiBaseUrl)
+if (!apiUri.scheme || !apiUri.host || apiUri.userInfo || apiUri.query || apiUri.fragment) {
+    throw new GradleException('musiccloudLiteApiBaseUrl 必须是完整的 http(s) 地址，且不能带用户信息、参数或片段。')
+}
+if (!(apiUri.scheme == 'https') && !(apiUri.scheme == 'http')) {
+    throw new GradleException('musiccloudLiteApiBaseUrl 只支持 http/https。')
+}
+if (apiUri.path != null && apiUri.path != '' && apiUri.path != '/') {
+    throw new GradleException('musiccloudLiteApiBaseUrl 必须指向站点根路径（例如 https://music.yuzusoft.cn/）。')
+}
+def allowsCleartext = apiUri.scheme == 'http'
+def wantsRelease = gradle.startParameter.taskNames.any { it.toLowerCase(Locale.ROOT).contains('release') }
+if (allowsCleartext && wantsRelease) {
+    throw new GradleException('Release 构建不允许明文 HTTP，请改用 HTTPS 的 musiccloudLiteApiBaseUrl。')
+}
+
+// 本机签名配置不提交版本库：没有 signing.properties 时仍可构建未签名 Release。
+def signingPropertiesFile = rootProject.file('signing.properties')
+def signingProperties = new Properties()
+def hasReleaseSigning = signingPropertiesFile.exists()
+if (hasReleaseSigning) {
+    signingPropertiesFile.withInputStream { signingProperties.load(it) }
+}
+
+android {
+    namespace 'org.musiccloud.lite'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId 'org.musiccloud.lite'
+        minSdk 26
+        targetSdk 35
+        versionCode 5
+        versionName '1.1.3'
+        buildConfigField 'String', 'API_BASE_URL', '"' + apiBaseUrl + '"'
+        manifestPlaceholders = [usesCleartextTraffic: 'false']
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile rootProject.file(signingProperties.getProperty('storeFile'))
+                storePassword signingProperties.getProperty('storePassword')
+                keyAlias signingProperties.getProperty('keyAlias')
+                keyPassword signingProperties.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // 只有调试版允许按配置对测试服务使用明文 HTTP；正式版始终关闭。
+            manifestPlaceholders = [usesCleartextTraffic: allowsCleartext.toString()]
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            manifestPlaceholders = [usesCleartextTraffic: 'false']
+            if (hasReleaseSigning) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+        aidl false
+        renderScript false
+        shaders false
+    }
+
+    packaging {
+        resources {
+            excludes += [
+                    'META-INF/{AL2.0,LGPL2.1,LICENSE,LICENSE.txt,NOTICE,NOTICE.txt}',
+                    'META-INF/*.kotlin_module',
+                    'META-INF/*.version'
+            ]
+        }
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                forkEvery = 1
+                maxParallelForks = 1
+            }
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    // 仅保留 ExoPlayer 内核；通知/锁屏由平台 MediaSession 提供，不直接引入 media3-session 或 OkHttp。
+    // 这两条约束用于对齐本机离线缓存里已有的 AndroidX 传递依赖版本（AAR metadata 要求 core >= 1.16）。
+    constraints {
+        implementation 'androidx.core:core:1.16.0'
+        implementation 'androidx.profileinstaller:profileinstaller:1.4.0'
+    }
+    implementation 'androidx.annotation:annotation:1.8.1'
+    implementation 'androidx.media3:media3-exoplayer:1.8.1'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.15.1'
+}
